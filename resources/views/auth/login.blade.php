@@ -119,7 +119,7 @@
             </div>
         @endif
 
-        <form action="{{ route('login.post') }}" method="POST" class="login-form">
+        <form action="{{ route('login.attempt') }}" method="POST" class="login-form">
             @csrf
 
             <div class="form-group">

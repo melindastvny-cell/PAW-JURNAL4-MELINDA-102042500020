@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
@@ -14,7 +14,6 @@ return new class extends Migration
             });
         }
 
-        // Tabel Mata Kuliah
         Schema::create('courses', function (Blueprint $table) {
             $table->id();
             $table->string('kode_mk', 20)->unique();
@@ -26,7 +25,6 @@ return new class extends Migration
             $table->timestamps();
         });
 
-        // Tabel Enrollment Mahasiswa
         Schema::create('course_user', function (Blueprint $table) {
             $table->id();
             $table->foreignId('course_id')->constrained('courses')->cascadeOnDelete();
@@ -35,7 +33,6 @@ return new class extends Migration
             $table->timestamps();
         });
 
-        // Tabel Materi Kuliah
         Schema::create('materials', function (Blueprint $table) {
             $table->id();
             $table->foreignId('course_id')->constrained('courses')->cascadeOnDelete();
@@ -46,7 +43,6 @@ return new class extends Migration
             $table->timestamps();
         });
 
-        // Tabel Tugas Kuliah
         Schema::create('assignments', function (Blueprint $table) {
             $table->id();
             $table->foreignId('course_id')->constrained('courses')->cascadeOnDelete();
@@ -56,7 +52,6 @@ return new class extends Migration
             $table->timestamps();
         });
 
-        // Tabel Pengumpulan Jawaban Teks Mahasiswa
         Schema::create('submissions', function (Blueprint $table) {
             $table->id();
             $table->foreignId('assignment_id')->constrained('assignments')->cascadeOnDelete();
@@ -70,7 +65,6 @@ return new class extends Migration
 
     public function down(): void
     {
-        // Hanya menghapus tabel CeLOE baru dalam urutan relasi terbalik
         Schema::dropIfExists('submissions');
         Schema::dropIfExists('assignments');
         Schema::dropIfExists('materials');

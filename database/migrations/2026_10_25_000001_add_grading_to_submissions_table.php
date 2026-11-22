@@ -10,7 +10,23 @@ return new class extends Migration
     {
         if (Schema::hasTable('submissions')) {
             Schema::table('submissions', function (Blueprint $table) {
-                // TODO 1: Tambahkan kolom 'nilai' (unsignedTinyInteger, nullable) dan 'catatan_dosen' (text, nullable) setelah kolom 'jawaban'
+                if (!Schema::hasColumn('submissions', 'nilai')) {
+                    if (Schema::hasColumn('submissions', 'jawaban')) {
+                        $table->unsignedTinyInteger('nilai')->nullable()->after('jawaban');
+                    } else {
+                        $table->unsignedTinyInteger('nilai')->nullable();
+                    }
+                }
+
+                if (!Schema::hasColumn('submissions', 'catatan_dosen')) {
+                    if (Schema::hasColumn('submissions', 'nilai')) {
+                        $table->text('catatan_dosen')->nullable()->after('nilai');
+                    } elseif (Schema::hasColumn('submissions', 'jawaban')) {
+                        $table->text('catatan_dosen')->nullable()->after('jawaban');
+                    } else {
+                        $table->text('catatan_dosen')->nullable();
+                    }
+                }
             });
         }
     }
@@ -19,9 +35,20 @@ return new class extends Migration
     {
         if (Schema::hasTable('submissions')) {
             Schema::table('submissions', function (Blueprint $table) {
-                // TODO 1 (Rollback): Hapus kolom 'nilai' dan 'catatan_dosen' menggunakan $table->dropColumn(...)
+                $columnsToDrop = [];
+
+                if (Schema::hasColumn('submissions', 'nilai')) {
+                    $columnsToDrop[] = 'nilai';
+                }
+
+                if (Schema::hasColumn('submissions', 'catatan_dosen')) {
+                    $columnsToDrop[] = 'catatan_dosen';
+                }
+
+                if (!empty($columnsToDrop)) {
+                    $table->dropColumn($columnsToDrop);
+                }
             });
         }
     }
 };
-

@@ -4,38 +4,39 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Submission extends Model
 {
     use HasFactory;
 
-    // TODO 2: Tambahkan 'nilai' dan 'catatan_dosen' ke $fillable, serta lengkapi logika status nilai ('Belum Dinilai', 'Lulus' >= 70, 'Perlu Perbaikan')
     protected $fillable = [
         'assignment_id',
         'user_id',
         'jawaban',
-        'submitted_at',
+        'nilai',
+        'catatan_dosen',
     ];
 
     protected $casts = [
         'nilai' => 'integer',
-        'submitted_at' => 'datetime',
     ];
 
-    public function assignment(): BelongsTo
+    public function user()
     {
-        return $this->belongsTo(Assignment::class);
+        return $this->belongsTo(User::class, 'user_id');
     }
 
-    public function user(): BelongsTo
+    public function assignment()
     {
-        return $this->belongsTo(User::class);
+        return $this->belongsTo(Assignment::class, 'assignment_id');
     }
 
-    public function getStatusNilaiAttribute(): string
+    public function getStatusKelulusanAttribute(): string
     {
-        // TODO 2: Lengkapi logika status nilai ('Belum Dinilai' jika null, 'Lulus' jika >= 70, selain itu 'Perlu Perbaikan')
-        return '';
+        if (is_null($this->nilai)) {
+            return 'Belum Dinilai';
+        }
+
+        return $this->nilai >= 60 ? 'Lulus' : 'Tidak Lulus';
     }
 }

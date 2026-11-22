@@ -3,10 +3,17 @@
 @section('title', 'Dashboard')
 
 @section('content')
+@php
+    $user = Auth::user();
+    $isDosen = method_exists($user, 'isDosen') ? $user->isDosen() : (($user->role ?? '') === 'dosen');
+    $isMahasiswa = method_exists($user, 'isMahasiswa') ? $user->isMahasiswa() : (($user->role ?? '') === 'mahasiswa');
+    $courseList = $courses ?? collect();
+@endphp
+
 <!-- Sapaan Dashboard Ringkas -->
 <div style="margin-bottom: 2rem;">
     <h1 style="font-size: 1.625rem; font-weight: 700; color: var(--slate-900); margin: 0 0 0.375rem 0; letter-spacing: -0.01em;">
-        Selamat Datang, {{ Auth::user()->name }}
+        Selamat Datang, {{ $user->name ?? 'Pengguna' }}
     </h1>
     <p style="color: var(--slate-500); font-size: 0.875rem; margin: 0;">
         Ringkasan pembelajaran CeLOE LMS Telkom University &bull; Semester Ganjil 2026/2027
@@ -15,7 +22,7 @@
 
 <!-- Ringkasan Statistik Flat -->
 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-bottom: 2rem;">
-    @if(Auth::user()->isDosen())
+    @if($isDosen)
         <div class="card" style="margin: 0; padding: 1.25rem;">
             <div style="font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--slate-500); margin-bottom: 0.5rem;">
                 Mata Kuliah Diampu
@@ -92,17 +99,17 @@
             <div class="card-header" style="border-bottom: 1px solid var(--slate-200); padding: 1.25rem 1.5rem; display: flex; justify-content: space-between; align-items: center;">
                 <div>
                     <h2 class="card-title" style="margin: 0; font-size: 1.125rem;">
-                        {{ Auth::user()->isMahasiswa() ? 'Mata Kuliah Saya' : 'Mata Kuliah yang Diampu' }}
+                        {{ $isMahasiswa ? 'Mata Kuliah Saya' : 'Mata Kuliah yang Diampu' }}
                     </h2>
                     <div class="card-subtitle">
-                        {{ $courses->count() }} mata kuliah terdaftar pada akun Anda
+                        {{ $courseList->count() }} mata kuliah terdaftar pada akun Anda
                     </div>
                 </div>
-                @if(Auth::user()->isDosen())
+                @if($isDosen && \Illuminate\Support\Facades\Route::has('courses.create'))
                     <a href="{{ route('courses.create') }}" class="btn btn-primary btn-sm">
                         + Tambah Mata Kuliah
                     </a>
-                @elseif(Auth::user()->isMahasiswa())
+                @elseif($isMahasiswa && \Illuminate\Support\Facades\Route::has('courses.index'))
                     <a href="{{ route('courses.index') }}" class="btn btn-secondary btn-sm" style="color: var(--tel-red); font-weight: 600;">
                         Jelajahi Katalog &rarr;
                     </a>
@@ -110,23 +117,30 @@
             </div>
 
             <div style="padding: 0 1.5rem;">
-                @forelse($courses as $course)
+                @forelse($courseList as $course)
+                    @php
+                        $courseUrl = \Illuminate\Support\Facades\Route::has('courses.show')
+                            ? route('courses.show', $course->id)
+                            : (\Illuminate\Support\Facades\Route::has('courses.index') ? route('courses.index') : '#');
+                        $materialsCount = $course->materials_count ?? (method_exists($course, 'materials') ? $course->materials->count() : 0);
+                        $assignmentsCount = $course->assignments_count ?? (method_exists($course, 'assignments') ? $course->assignments->count() : 0);
+                    @endphp
                     <div style="padding: 1rem 0; border-bottom: 1px solid var(--slate-200); display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap;">
                         <div style="flex: 1; min-width: 200px;">
-                            <a href="{{ route('courses.show', $course->id) }}" style="color: var(--slate-900); font-weight: 600; text-decoration: none; font-size: 0.9375rem; display: block; margin-bottom: 0.25rem;">
-                                {{ $course->nama_mk }}
+                            <a href="{{ $courseUrl }}" style="color: var(--slate-900); font-weight: 600; text-decoration: none; font-size: 0.9375rem; display: block; margin-bottom: 0.25rem;">
+                                {{ $course->nama_mk ?? ($course->nama ?? 'Mata Kuliah') }}
                             </a>
                             <div style="font-size: 0.8125rem; color: var(--slate-500);">
-                                <span style="font-weight: 500; color: var(--slate-700);">{{ $course->kode_mk }}</span>
-                                &bull; {{ $course->sks }} SKS
+                                <span style="font-weight: 500; color: var(--slate-700);">{{ $course->kode_mk ?? ($course->kode ?? '-') }}</span>
+                                &bull; {{ $course->sks ?? '-' }} SKS
                                 &bull; {{ $course->dosen->name ?? 'Dosen Belum Ditentukan' }}
                             </div>
                             <div style="font-size: 0.75rem; color: var(--slate-400); margin-top: 0.25rem;">
-                                {{ $course->materials_count ?? $course->materials->count() }} materi &bull; {{ $course->assignments_count ?? $course->assignments->count() }} tugas
+                                {{ $materialsCount }} materi &bull; {{ $assignmentsCount }} tugas
                             </div>
                         </div>
                         <div>
-                            <a href="{{ route('courses.show', $course->id) }}" class="btn btn-secondary btn-sm" style="color: var(--tel-red); font-weight: 600;">
+                            <a href="{{ $courseUrl }}" class="btn btn-secondary btn-sm" style="color: var(--tel-red); font-weight: 600;">
                                 Buka
                             </a>
                         </div>
@@ -156,32 +170,37 @@
             <div style="padding: 0 1.5rem;">
                 @if(isset($upcomingAssignments) && $upcomingAssignments->isNotEmpty())
                     @foreach($upcomingAssignments as $assignment)
+                        @php
+                            $assignmentUrl = \Illuminate\Support\Facades\Route::has('courses.show') && isset($assignment->course_id)
+                                ? route('courses.show', $assignment->course_id)
+                                : (\Illuminate\Support\Facades\Route::has('courses.index') ? route('courses.index') : '#');
+                        @endphp
                         <div style="padding: 0.875rem 0; border-bottom: 1px solid var(--slate-200);">
-                            <a href="{{ route('courses.show', $assignment->course_id) }}" style="color: var(--slate-900); font-weight: 600; text-decoration: none; font-size: 0.875rem; display: block; margin-bottom: 0.25rem;">
-                                {{ $assignment->judul }}
+                            <a href="{{ $assignmentUrl }}" style="color: var(--slate-900); font-weight: 600; text-decoration: none; font-size: 0.875rem; display: block; margin-bottom: 0.25rem;">
+                                {{ $assignment->judul ?? 'Tugas' }}
                             </a>
                             <div style="font-size: 0.8125rem; color: var(--slate-500); margin-bottom: 0.25rem;">
-                                {{ $assignment->course->nama_mk }}
+                                {{ $assignment->course->nama_mk ?? '-' }}
                             </div>
                             <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.75rem;">
                                 <span style="color: var(--slate-500);">
-                                    Tenggat: {{ $assignment->deadline ? $assignment->deadline->translatedFormat('d M Y, H:i') : '-' }}
+                                    Tenggat: {{ !empty($assignment->deadline) ? \Illuminate\Support\Carbon::parse($assignment->deadline)->translatedFormat('d M Y, H:i') : '-' }}
                                 </span>
-                                @if(Auth::user()->isMahasiswa())
-                                    @if($assignment->submissions->isNotEmpty())
+                                @if($isMahasiswa)
+                                    @if(isset($assignment->submissions) && $assignment->submissions->isNotEmpty())
                                         <span style="color: #059669; font-weight: 600;">Sudah dikumpulkan</span>
-                                    @elseif($assignment->isOverdue())
+                                    @elseif(method_exists($assignment, 'isOverdue') && $assignment->isOverdue())
                                         <span style="color: var(--tel-red); font-weight: 600;">Terlewat</span>
                                     @else
                                         <span style="color: #d97706; font-weight: 600;">Belum dikumpulkan</span>
                                     @endif
-                                @elseif(Auth::user()->isDosen())
+                                @elseif($isDosen)
                                     <span style="color: var(--slate-600); font-weight: 500;">
                                         {{ $assignment->submissions_count ?? 0 }} pengumpulan
                                     </span>
                                 @else
                                     <span style="color: var(--slate-600);">
-                                        {{ $assignment->course->kode_mk }}
+                                        {{ $assignment->course->kode_mk ?? '-' }}
                                     </span>
                                 @endif
                             </div>

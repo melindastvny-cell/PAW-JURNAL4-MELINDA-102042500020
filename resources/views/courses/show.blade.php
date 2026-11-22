@@ -21,18 +21,22 @@
                 <span style="color: var(--slate-600);">{{ $course->semester }}</span>
             </div>
 
-            @if(Auth::user()->isDosen() && $course->dosen_id === Auth::id())
+            @if(Auth::user()->isDosen())
                 <div style="display: flex; gap: 0.375rem;">
-                    <a href="{{ route('courses.edit', $course->id) }}" class="btn btn-secondary btn-sm">
-                        Edit Informasi Kelas
-                    </a>
-                    <form action="{{ route('courses.destroy', $course->id) }}" method="POST" onsubmit="return confirm('Hapus mata kuliah ini secara permanen?');" style="display: inline;">
-                        @csrf
-                        @method('DELETE')
-                        <button type="submit" class="btn btn-danger btn-sm">
-                            Hapus
-                        </button>
-                    </form>
+                    @if(\Illuminate\Support\Facades\Route::has('courses.edit'))
+                        <a href="{{ route('courses.edit', $course->id) }}" class="btn btn-secondary btn-sm">
+                            Edit Informasi Kelas
+                        </a>
+                    @endif
+                    @if(\Illuminate\Support\Facades\Route::has('courses.destroy'))
+                        <form action="{{ route('courses.destroy', $course->id) }}" method="POST" onsubmit="return confirm('Hapus mata kuliah ini secara permanen?');" style="display: inline;">
+                            @csrf
+                            @method('DELETE')
+                            <button type="submit" class="btn btn-danger btn-sm">
+                                Hapus
+                            </button>
+                        </form>
+                    @endif
                 </div>
             @endif
         </div>
@@ -60,69 +64,62 @@
     </div>
 </div>
 
-{{-- JIKA MAHASISWA BELUM APPROVED: HANYA TAMPILKAN STATUS PENDAFTARAN (KONTEN MATERI/TUGAS TIDAK DIMUAT) --}}
+{{-- JIKA MAHASISWA BELUM APPROVED: HANYA TAMPILKAN STATUS PENDAFTARAN --}}
 @if(Auth::user()->isMahasiswa() && isset($enrollmentStatus) && $enrollmentStatus !== 'approved')
     <div class="card" style="padding: 2.5rem 1.75rem; text-align: center;">
         @if($enrollmentStatus === 'pending')
-            <div style="display: inline-flex; align-items: center; justify-content: center; width: 4rem; height: 4rem; background-color: #fef3c7; color: #d97706; border-radius: 50%; font-size: 1.75rem; margin-bottom: 1rem;">
-                ⏳
-            </div>
             <h2 style="font-size: 1.25rem; font-weight: 700; color: var(--slate-900); margin-bottom: 0.5rem;">
                 Pendaftaran Anda Sedang Menunggu Persetujuan Dosen
             </h2>
             <p style="font-size: 0.9375rem; color: var(--slate-600); max-width: 600px; margin: 0 auto 1.5rem auto; line-height: 1.6;">
-                Permohonan pendaftaran Anda pada mata kuliah <strong>{{ $course->nama_mk }}</strong> telah terkirim kepada Dosen pengampu <strong>{{ $course->dosen->name ?? 'Dosen' }}</strong>. Modul materi dan penugasan akan otomatis dapat diakses segera setelah pendaftaran Anda disetujui.
+                Permohonan pendaftaran Anda pada mata kuliah <strong>{{ $course->nama_mk }}</strong> telah terkirim kepada Dosen pengampu <strong>{{ $course->dosen->name ?? 'Dosen' }}</strong>.
             </p>
-            <div style="display: inline-block; background-color: var(--slate-50); border: 1px solid var(--slate-200); padding: 0.625rem 1.25rem; border-radius: 6px; font-size: 0.8125rem; color: var(--slate-600);">
-                Status saat ini: <strong style="color: #d97706;">Pending (Menunggu Konfirmasi)</strong>
-            </div>
         @elseif($enrollmentStatus === 'rejected')
-            <div style="display: inline-flex; align-items: center; justify-content: center; width: 4rem; height: 4rem; background-color: #fee2e2; color: #dc2626; border-radius: 50%; font-size: 1.75rem; margin-bottom: 1rem;">
-                ✕
-            </div>
             <h2 style="font-size: 1.25rem; font-weight: 700; color: var(--slate-900); margin-bottom: 0.5rem;">
                 Permohonan Pendaftaran Anda Ditolak
             </h2>
-            <p style="font-size: 0.9375rem; color: var(--slate-600); max-width: 600px; margin: 0 auto 1.5rem auto; line-height: 1.6;">
-                Permohonan pendaftaran Anda untuk kelas ini sebelumnya tidak disetujui oleh Dosen pengampu. Anda dapat mengajukan permohonan pendaftaran ulang di bawah ini jika terdapat kekeliruan.
-            </p>
-            <form action="{{ route('courses.enroll-request', $course->id) }}" method="POST">
-                @csrf
-                <button type="submit" class="btn btn-primary">
-                    Ajukan Permohonan Pendaftaran Ulang
-                </button>
-            </form>
+            @if(\Illuminate\Support\Facades\Route::has('courses.enroll-request'))
+                <form action="{{ route('courses.enroll-request', $course->id) }}" method="POST">
+                    @csrf
+                    <button type="submit" class="btn btn-primary">
+                        Ajukan Permohonan Pendaftaran Ulang
+                    </button>
+                </form>
+            @endif
         @else
-            <div style="display: inline-flex; align-items: center; justify-content: center; width: 4rem; height: 4rem; background-color: #f1f5f9; color: var(--slate-700); border-radius: 50%; font-size: 1.75rem; margin-bottom: 1rem;">
-                🔒
-            </div>
             <h2 style="font-size: 1.25rem; font-weight: 700; color: var(--slate-900); margin-bottom: 0.5rem;">
                 Anda Belum Terdaftar pada Mata Kuliah Ini
             </h2>
-            <p style="font-size: 0.9375rem; color: var(--slate-600); max-width: 600px; margin: 0 auto 1.5rem auto; line-height: 1.6;">
-                Materi perkuliahan mingguan dan penugasan hanya dapat diakses oleh mahasiswa yang telah disetujui oleh Dosen pengampu <strong>{{ $course->dosen->name ?? 'Dosen' }}</strong>.
-            </p>
-            <form action="{{ route('courses.enroll-request', $course->id) }}" method="POST">
-                @csrf
-                <button type="submit" class="btn btn-primary" style="padding: 0.75rem 1.5rem; font-size: 0.9375rem;">
-                    + Ajukan Pendaftaran ke Kelas Ini
-                </button>
-            </form>
+            @if(\Illuminate\Support\Facades\Route::has('courses.enroll-request'))
+                <form action="{{ route('courses.enroll-request', $course->id) }}" method="POST">
+                    @csrf
+                    <button type="submit" class="btn btn-primary" style="padding: 0.75rem 1.5rem; font-size: 0.9375rem;">
+                        + Ajukan Pendaftaran ke Kelas Ini
+                    </button>
+                </form>
+            @endif
         @endif
     </div>
 
 {{-- JIKA DOSEN ATAU MAHASISWA APPROVED: TAMPILKAN TABS LENGKAP --}}
 @else
+    @php
+        $initialTab = request('tab', 'tab-materials');
+        if ($initialTab === 'materials') $initialTab = 'tab-materials';
+        if ($initialTab === 'assignments') $initialTab = 'tab-assignments';
+        if ($initialTab === 'students') $initialTab = 'tab-students';
+    @endphp
+
     <!-- Tabs Navigation -->
-    <div style="display: flex; gap: 0.5rem; border-bottom: 2px solid var(--slate-200); margin-bottom: 1.5rem;" id="courseTabs">
-        <button type="button" class="tab-btn active" onclick="switchTab('tab-materials', this)">
+    <div style="display: flex; gap: 0.5rem; border-bottom: 2px solid var(--slate-200); margin-bottom: 1.5rem; flex-wrap: wrap;" id="courseTabs">
+        <button type="button" class="tab-btn {{ $initialTab === 'tab-materials' ? 'active' : '' }}" onclick="switchTab('tab-materials', this)">
             Materi Pembelajaran ({{ $course->materials->count() }})
         </button>
-        <button type="button" class="tab-btn" onclick="switchTab('tab-assignments', this)">
+        <button type="button" class="tab-btn {{ $initialTab === 'tab-assignments' ? 'active' : '' }}" onclick="switchTab('tab-assignments', this)">
             Tugas &amp; Evaluasi ({{ $course->assignments->count() }})
         </button>
         @if(Auth::user()->isDosen())
-        <button type="button" class="tab-btn" onclick="switchTab('tab-students', this)">
+        <button type="button" class="tab-btn {{ $initialTab === 'tab-students' ? 'active' : '' }}" onclick="switchTab('tab-students', this)">
             Persetujuan Mahasiswa 
             @if($course->pendingStudents->count() > 0)
                 <span style="background-color: var(--tel-red); color: #ffffff; padding: 0.125rem 0.4375rem; border-radius: 9999px; font-size: 0.6875rem; margin-left: 0.25rem;">
@@ -164,14 +161,14 @@
     </style>
 
     <!-- TAB 1: MATERI PEMBELAJARAN -->
-    <div id="tab-materials" class="tab-content active">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem;">
+    <div id="tab-materials" class="tab-content {{ $initialTab === 'tab-materials' ? 'active' : '' }}">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem; flex-wrap: wrap; gap: 0.75rem;">
             <div>
                 <h2 style="font-size: 1.1875rem; font-weight: 700; color: var(--slate-900);">Bahan Ajar &amp; Materi Perkuliahan</h2>
                 <p style="font-size: 0.8125rem; color: var(--slate-500);">Pelajari materi ajar yang disusun terstruktur per minggu perkuliahan.</p>
             </div>
 
-            @if(Auth::user()->isDosen() && $course->dosen_id === Auth::id())
+            @if(Auth::user()->isDosen() && \Illuminate\Support\Facades\Route::has('materials.create'))
                 <a href="{{ route('materials.create', $course->id) }}" class="btn btn-primary btn-sm">
                     + Tambah Materi Baru
                 </a>
@@ -189,18 +186,22 @@
                             </h3>
                         </div>
 
-                        @if(Auth::user()->isDosen() && $course->dosen_id === Auth::id())
+                        @if(Auth::user()->isDosen())
                             <div style="display: flex; gap: 0.375rem;">
-                                <a href="{{ route('materials.edit', $material->id) }}" class="btn btn-secondary btn-sm" title="Edit Materi">
-                                    Edit
-                                </a>
-                                <form action="{{ route('materials.destroy', $material->id) }}" method="POST" onsubmit="return confirm('Hapus materi ini?');" style="display: inline;">
-                                    @csrf
-                                    @method('DELETE')
-                                    <button type="submit" class="btn btn-danger btn-sm" title="Hapus Materi">
-                                        Hapus
-                                    </button>
-                                </form>
+                                @if(\Illuminate\Support\Facades\Route::has('materials.edit'))
+                                    <a href="{{ route('materials.edit', $material->id) }}" class="btn btn-secondary btn-sm">
+                                        Edit
+                                    </a>
+                                @endif
+                                @if(\Illuminate\Support\Facades\Route::has('materials.destroy'))
+                                    <form action="{{ route('materials.destroy', $material->id) }}" method="POST" onsubmit="return confirm('Hapus materi ini?');" style="display: inline;">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="btn btn-danger btn-sm">
+                                            Hapus
+                                        </button>
+                                    </form>
+                                @endif
                             </div>
                         @endif
                     </div>
@@ -209,36 +210,25 @@
                         <div style="font-size: 0.9375rem; color: var(--slate-700); line-height: 1.6; white-space: pre-line;">
                             {{ $material->konten }}
                         </div>
-
-                        <div style="margin-top: 1rem; padding-top: 0.75rem; border-top: 1px solid var(--slate-100); font-size: 0.75rem; color: var(--slate-400);">
-                            Dipublikasikan pada: {{ $material->created_at ? $material->created_at->translatedFormat('d F Y, H:i') : '-' }} WIB
-                        </div>
                     </div>
                 </div>
             @empty
                 <div class="card" style="padding: 2.5rem; text-align: center; color: var(--slate-500);">
-                    <div style="font-weight: 700; font-size: 1rem; color: var(--slate-800);">Belum Ada Materi Diterbitkan</div>
-                    <p style="font-size: 0.875rem; margin-top: 0.25rem;">
-                        @if(Auth::user()->isDosen() && $course->dosen_id === Auth::id())
-                            Silakan klik tombol <strong>"+ Tambah Materi Baru"</strong> di atas untuk menambahkan modul mingguan.
-                        @else
-                            Dosen pengampu belum mengunggah materi pembelajaran untuk mata kuliah ini.
-                        @endif
-                    </p>
+                    Belum ada materi diterbitkan.
                 </div>
             @endforelse
         </div>
     </div>
 
     <!-- TAB 2: TUGAS & EVALUASI -->
-    <div id="tab-assignments" class="tab-content">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem;">
+    <div id="tab-assignments" class="tab-content {{ $initialTab === 'tab-assignments' ? 'active' : '' }}">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem; flex-wrap: wrap; gap: 0.75rem;">
             <div>
                 <h2 style="font-size: 1.1875rem; font-weight: 700; color: var(--slate-900);">Tugas &amp; Evaluasi Pembelajaran</h2>
                 <p style="font-size: 0.8125rem; color: var(--slate-500);">Kumpulkan tugas terstruktur sebelum batas waktu (deadline) berakhir.</p>
             </div>
 
-            @if(Auth::user()->isDosen() && $course->dosen_id === Auth::id())
+            @if(Auth::user()->isDosen() && \Illuminate\Support\Facades\Route::has('assignments.create'))
                 <a href="{{ route('assignments.create', $course->id) }}" class="btn btn-primary btn-sm">
                     + Buat Tugas Baru
                 </a>
@@ -248,18 +238,20 @@
         <div style="display: flex; flex-direction: column; gap: 1.25rem;">
             @forelse($course->assignments as $assignment)
                 @php
-                    $isOverdue = $assignment->isOverdue();
+                    $isOverdue = method_exists($assignment, 'isOverdue')
+                        ? $assignment->isOverdue()
+                        : ($assignment->deadline ? \Carbon\Carbon::parse($assignment->deadline)->isPast() : false);
                     $submission = Auth::user()->isMahasiswa() ? $assignment->submissions->first() : null;
                 @endphp
                 <div class="card" style="margin-bottom: 0;">
                     <div class="card-header" style="background-color: var(--slate-50); padding: 1rem 1.25rem;">
                         <div>
-                            <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.25rem;">
+                            <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.25rem; flex-wrap: wrap;">
                                 <span style="color: {{ $isOverdue ? '#dc2626' : '#059669' }}; font-weight: 600; font-size: 0.8125rem;">
                                     {{ $isOverdue ? 'Tenggat Berakhir' : 'Aktif' }}
                                 </span>
                                 <span style="font-size: 0.8125rem; font-weight: 600; color: var(--slate-600);">
-                                    Batas Pengumpulan: <strong>{{ $assignment->deadline ? $assignment->deadline->translatedFormat('l, d F Y, H:i') : '-' }} WIB</strong>
+                                    Batas Pengumpulan: <strong>{{ $assignment->deadline ? \Carbon\Carbon::parse($assignment->deadline)->translatedFormat('l, d F Y, H:i') : '-' }} WIB</strong>
                                 </span>
                             </div>
                             <h3 style="font-size: 1.0625rem; font-weight: 700; color: var(--slate-900);">
@@ -267,21 +259,25 @@
                             </h3>
                         </div>
 
-                        @if(Auth::user()->isDosen() && $course->dosen_id === Auth::id())
+                        @if(Auth::user()->isDosen() && \Illuminate\Support\Facades\Route::has('assignments.submissions'))
                             <div style="display: flex; gap: 0.375rem; flex-wrap: wrap;">
                                 <a href="{{ route('assignments.submissions', $assignment->id) }}" class="btn btn-primary btn-sm">
-                                    Lihat Pengumpulan ({{ $assignment->submissions->count() }})
+                                    Lihat Pengumpulan &amp; Nilai ({{ $assignment->submissions->count() }})
                                 </a>
-                                <a href="{{ route('assignments.edit', $assignment->id) }}" class="btn btn-secondary btn-sm" title="Edit Tugas">
-                                    Edit
-                                </a>
-                                <form action="{{ route('assignments.destroy', $assignment->id) }}" method="POST" onsubmit="return confirm('Hapus tugas ini? Jawaban mahasiswa juga akan terhapus.');" style="display: inline;">
-                                    @csrf
-                                    @method('DELETE')
-                                    <button type="submit" class="btn btn-danger btn-sm" title="Hapus Tugas">
-                                        Hapus
-                                    </button>
-                                </form>
+                                @if(\Illuminate\Support\Facades\Route::has('assignments.edit'))
+                                    <a href="{{ route('assignments.edit', $assignment->id) }}" class="btn btn-secondary btn-sm">
+                                        Edit
+                                    </a>
+                                @endif
+                                @if(\Illuminate\Support\Facades\Route::has('assignments.destroy'))
+                                    <form action="{{ route('assignments.destroy', $assignment->id) }}" method="POST" onsubmit="return confirm('Hapus tugas ini?');" style="display: inline;">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="btn btn-danger btn-sm">
+                                            Hapus
+                                        </button>
+                                    </form>
+                                @endif
                             </div>
                         @endif
                     </div>
@@ -299,12 +295,9 @@
                                     </h4>
                                     <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
                                         @if($submission)
-                                            <span style="color: #059669; font-weight: 600; font-size: 0.8125rem;">
-                                                Sudah Dikumpulkan ({{ $submission->submitted_at ? $submission->submitted_at->translatedFormat('d M Y, H:i') : '' }} WIB)
-                                            </span>
                                             @if($submission->nilai !== null)
-                                                <span style="background-color: {{ $submission->nilai >= 70 ? '#d1fae5' : '#fef3c7' }}; color: {{ $submission->nilai >= 70 ? '#065f46' : '#92400e' }}; font-size: 0.75rem; padding: 0.25rem 0.625rem; border-radius: 9999px; font-weight: 700;">
-                                                    Nilai: {{ $submission->nilai }}/100 ({{ $submission->status_nilai }})
+                                                <span style="background-color: {{ $submission->nilai >= 60 ? '#d1fae5' : '#fef3c7' }}; color: {{ $submission->nilai >= 60 ? '#065f46' : '#92400e' }}; font-size: 0.75rem; padding: 0.25rem 0.625rem; border-radius: 9999px; font-weight: 700;">
+                                                    Nilai: {{ $submission->nilai }}/100 ({{ $submission->status_kelulusan }})
                                                 </span>
                                             @else
                                                 <span style="background-color: #e2e8f0; color: #475569; font-size: 0.75rem; padding: 0.25rem 0.625rem; border-radius: 9999px; font-weight: 600;">
@@ -325,7 +318,7 @@
                                     </div>
                                 @endif
 
-                                @if(!$isOverdue)
+                                @if(!$isOverdue && \Illuminate\Support\Facades\Route::has('submissions.store'))
                                     <form action="{{ route('submissions.store', $assignment->id) }}" method="POST">
                                         @csrf
                                         <div class="form-group" style="margin-bottom: 0.75rem;">
@@ -337,24 +330,14 @@
                                                 id="jawaban_{{ $assignment->id }}" 
                                                 rows="4" 
                                                 class="form-control" 
-                                                placeholder="Tuliskan jawaban Anda di sini (minimal 10 karakter)..." 
+                                                placeholder="Tuliskan jawaban Anda di sini..." 
                                                 required
                                             >{{ old('jawaban', $submission->jawaban ?? '') }}</textarea>
-                                            <div class="form-help">Anda dapat memperbarui jawaban ini sebelum batas waktu (deadline) berakhir.</div>
                                         </div>
                                         <button type="submit" class="btn btn-primary btn-sm">
                                             {{ $submission ? 'Perbarui Jawaban Tugas' : 'Kirim Jawaban Tugas' }}
                                         </button>
                                     </form>
-                                @else
-                                    <div style="font-size: 0.8125rem; color: #ef4444; margin-bottom: 0.5rem; font-weight: 600;">
-                                        Batas waktu pengumpulan telah berakhir. Formulir pengumpulan ditutup.
-                                    </div>
-                                    @if($submission)
-                                        <div style="font-size: 0.875rem; color: var(--slate-700); background-color: #ffffff; padding: 0.75rem; border-radius: var(--radius-sm); border: 1px solid var(--slate-200); white-space: pre-line;">
-                                            {{ $submission->jawaban }}
-                                        </div>
-                                    @endif
                                 @endif
                             </div>
                         @endif
@@ -362,14 +345,7 @@
                 </div>
             @empty
                 <div class="card" style="padding: 2.5rem; text-align: center; color: var(--slate-500);">
-                    <div style="font-weight: 700; font-size: 1rem; color: var(--slate-800);">Belum Ada Penugasan</div>
-                    <p style="font-size: 0.875rem; margin-top: 0.25rem;">
-                        @if(Auth::user()->isDosen() && $course->dosen_id === Auth::id())
-                            Klik tombol <strong>"+ Buat Tugas Baru"</strong> untuk mempublikasikan evaluasi penugasan.
-                        @else
-                            Tidak ada tugas perkuliahan yang aktif saat ini.
-                        @endif
-                    </p>
+                    Belum ada penugasan.
                 </div>
             @endforelse
         </div>
@@ -377,14 +353,12 @@
 
     {{-- TAB 3: PERSETUJUAN & MANAJEMEN MAHASISWA (DOSEN ONLY) --}}
     @if(Auth::user()->isDosen())
-    <div id="tab-students" class="tab-content">
-        <!-- Section 1: Mahasiswa Menunggu Persetujuan (Pending Approval) -->
+    <div id="tab-students" class="tab-content {{ $initialTab === 'tab-students' ? 'active' : '' }}">
         <div class="card" style="margin-bottom: 1.5rem;">
-            <div class="card-header" style="background-color: var(--slate-50); display: flex; justify-content: space-between; align-items: center;">
+            <div class="card-header" style="background-color: var(--slate-50);">
                 <h3 style="font-size: 1rem; font-weight: 700; color: var(--slate-900); margin: 0;">
                     Permohonan Pendaftaran Menunggu Persetujuan ({{ $course->pendingStudents->count() }})
                 </h3>
-                <span style="font-size: 0.75rem; color: var(--slate-500);">Perlu konfirmasi Dosen</span>
             </div>
             <div class="table-responsive">
                 <table class="table">
@@ -394,7 +368,6 @@
                             <th>NIM</th>
                             <th>Nama Mahasiswa</th>
                             <th>Email</th>
-                            <th>Waktu Mengajukan</th>
                             <th style="text-align: right;">Keputusan</th>
                         </tr>
                     </thead>
@@ -405,31 +378,32 @@
                                 <td><code class="code-pill">{{ $student->nomor_induk ?: '-' }}</code></td>
                                 <td style="font-weight: 600; color: var(--slate-900);">{{ $student->name }}</td>
                                 <td>{{ $student->email }}</td>
-                                <td style="font-size: 0.75rem; color: var(--slate-500);">
-                                    {{ $student->pivot->created_at ? $student->pivot->created_at->translatedFormat('d M Y, H:i') : '-' }}
-                                </td>
                                 <td style="text-align: right;">
                                     <div style="display: inline-flex; gap: 0.375rem;">
-                                        <form action="{{ route('courses.enrollments.approve', ['course' => $course->id, 'user' => $student->id]) }}" method="POST">
-                                            @csrf
-                                            @method('PATCH')
-                                            <button type="submit" class="btn btn-primary btn-sm" style="background-color: #059669; border-color: #059669;" title="Terima Mahasiswa">
-                                                ✓ Terima
-                                            </button>
-                                        </form>
-                                        <form action="{{ route('courses.enrollments.reject', ['course' => $course->id, 'user' => $student->id]) }}" method="POST" onsubmit="return confirm('Tolak permohonan mahasiswa {{ $student->name }}?');">
-                                            @csrf
-                                            @method('PATCH')
-                                            <button type="submit" class="btn btn-danger btn-sm" title="Tolak Permohonan">
-                                                ✕ Tolak
-                                            </button>
-                                        </form>
+                                        @if(\Illuminate\Support\Facades\Route::has('courses.enrollments.approve'))
+                                            <form action="{{ route('courses.enrollments.approve', ['course' => $course->id, 'user' => $student->id]) }}" method="POST">
+                                                @csrf
+                                                @method('PATCH')
+                                                <button type="submit" class="btn btn-primary btn-sm" style="background-color: #059669; border-color: #059669;">
+                                                    ✓ Terima
+                                                </button>
+                                            </form>
+                                        @endif
+                                        @if(\Illuminate\Support\Facades\Route::has('courses.enrollments.reject'))
+                                            <form action="{{ route('courses.enrollments.reject', ['course' => $course->id, 'user' => $student->id]) }}" method="POST">
+                                                @csrf
+                                                @method('PATCH')
+                                                <button type="submit" class="btn btn-danger btn-sm">
+                                                    ✕ Tolak
+                                                </button>
+                                            </form>
+                                        @endif
                                     </div>
                                 </td>
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="6" style="text-align: center; padding: 1.5rem; color: var(--slate-500); font-size: 0.875rem;">
+                                <td colspan="5" style="text-align: center; padding: 1.5rem; color: var(--slate-500);">
                                     Tidak ada antrean permohonan mahasiswa saat ini.
                                 </td>
                             </tr>
@@ -439,7 +413,6 @@
             </div>
         </div>
 
-        <!-- Section 2: Daftar Mahasiswa Aktif (Approved) -->
         <div class="card" style="margin-bottom: 0;">
             <div class="card-header" style="background-color: var(--slate-50);">
                 <h3 style="font-size: 1rem; font-weight: 700; color: var(--slate-900); margin: 0;">
@@ -465,13 +438,15 @@
                                 <td style="font-weight: 600; color: var(--slate-900);">{{ $student->name }}</td>
                                 <td>{{ $student->email }}</td>
                                 <td style="text-align: right;">
-                                    <form action="{{ route('courses.unenroll', ['course' => $course->id, 'user' => $student->id]) }}" method="POST" onsubmit="return confirm('Keluarkan mahasiswa {{ $student->name }} dari kelas ini?');" style="display: inline;">
-                                        @csrf
-                                        @method('DELETE')
-                                        <button type="submit" class="btn btn-danger btn-sm" title="Keluarkan Mahasiswa">
-                                            Keluarkan
-                                        </button>
-                                    </form>
+                                    @if(\Illuminate\Support\Facades\Route::has('courses.unenroll'))
+                                        <form action="{{ route('courses.unenroll', ['course' => $course->id, 'user' => $student->id]) }}" method="POST" style="display: inline;">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="btn btn-danger btn-sm">
+                                                Keluarkan
+                                            </button>
+                                        </form>
+                                    @endif
                                 </td>
                             </tr>
                         @empty

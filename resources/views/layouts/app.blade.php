@@ -379,7 +379,7 @@
             border-radius: var(--radius-sm);
         }
 
-        /* Text Badges & Labels (Flat, No Background, No Pill Borders) */
+        /* Text Badges & Labels */
         .badge {
             display: inline-block;
             font-size: 0.8125rem;
@@ -509,16 +509,25 @@
         .table tbody tr:hover {
             background-color: #fbfcfe;
         }
-        }
     </style>
     @stack('styles')
 </head>
 <body spellcheck="false">
     @auth
     @php
-        $sidebarCourses = Auth::user()->isDosen()
-            ? Auth::user()->taughtCourses()->orderBy('kode_mk')->get()
-            : Auth::user()->enrolledCourses()->orderBy('kode_mk')->get();
+        $authUser = Auth::user();
+        $isDosenLayout = method_exists($authUser, 'isDosen') ? $authUser->isDosen() : (($authUser->role ?? '') === 'dosen');
+        $sidebarCourses = collect();
+
+        try {
+            if ($isDosenLayout && method_exists($authUser, 'taughtCourses')) {
+                $sidebarCourses = $authUser->taughtCourses()->orderBy('kode_mk')->get();
+            } elseif (method_exists($authUser, 'enrolledCourses')) {
+                $sidebarCourses = $authUser->enrolledCourses()->orderBy('kode_mk')->get();
+            }
+        } catch (\Throwable $e) {
+            $sidebarCourses = collect();
+        }
     @endphp
     <div class="app-wrapper">
         <!-- Sidebar Navigation -->
@@ -538,11 +547,11 @@
                 </a>
 
                 <a href="{{ route('courses.index') }}" class="sidebar-link {{ request()->routeIs('courses.index') ? 'active' : '' }}">
-                    <span>{{ Auth::user()->isDosen() ? 'Kelola Semua Kelas' : 'Katalog Mata Kuliah' }}</span>
+                    <span>{{ $isDosenLayout ? 'Kelola Semua Kelas' : 'Katalog Mata Kuliah' }}</span>
                 </a>
 
                 <div class="nav-section-title" style="margin-top: 1rem;">
-                    {{ Auth::user()->isDosen() ? 'Mata Kuliah Diampu' : 'Mata Kuliah Saya' }}
+                    {{ $isDosenLayout ? 'Mata Kuliah Diampu' : 'Mata Kuliah Saya' }}
                 </div>
 
                 @forelse($sidebarCourses as $sbCourse)
@@ -550,13 +559,16 @@
                         $isCurrentCourse = request()->routeIs('courses.show') && (
                             (is_object(request()->route('course')) ? request()->route('course')->id : request()->route('course')) == $sbCourse->id
                         );
+                        $sbUrl = \Illuminate\Support\Facades\Route::has('courses.show')
+                            ? route('courses.show', $sbCourse->id)
+                            : route('courses.index');
                     @endphp
-                    <a href="{{ route('courses.show', $sbCourse->id) }}" 
-                       class="sidebar-link {{ $isCurrentCourse ? 'active' : '' }}" 
-                       title="{{ $sbCourse->kode_mk }} — {{ $sbCourse->nama_mk }}"
+                    <a href="{{ $sbUrl }}"
+                       class="sidebar-link {{ $isCurrentCourse ? 'active' : '' }}"
+                       title="{{ $sbCourse->kode_mk ?? '' }} — {{ $sbCourse->nama_mk ?? '' }}"
                        style="padding: 0.5rem 0.875rem; font-size: 0.8125rem;">
                         <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block;">
-                            <strong style="color: {{ $isCurrentCourse ? '#ffffff' : '#f87171' }}; font-weight: 700;">{{ $sbCourse->kode_mk }}</strong> &bull; {{ $sbCourse->nama_mk }}
+                            <strong style="color: {{ $isCurrentCourse ? '#ffffff' : '#f87171' }}; font-weight: 700;">{{ $sbCourse->kode_mk ?? '-' }}</strong> &bull; {{ $sbCourse->nama_mk ?? 'Mata Kuliah' }}
                         </span>
                     </a>
                 @empty
@@ -565,7 +577,7 @@
                     </div>
                 @endforelse
 
-                @if(Auth::user()->isDosen())
+                @if($isDosenLayout && \Illuminate\Support\Facades\Route::has('courses.create'))
                 <div class="nav-section-title" style="margin-top: 1rem;">Manajemen Perkuliahan</div>
 
                 <a href="{{ route('courses.create') }}" class="sidebar-link {{ request()->routeIs('courses.create') ? 'active' : '' }}">
@@ -577,15 +589,15 @@
             <div class="sidebar-user">
                 <a href="{{ route('profile.edit') }}" class="user-profile-badge" style="text-decoration: none; color: inherit; display: flex;">
                     <div class="user-avatar">
-                        {{ strtoupper(substr(Auth::user()->name, 0, 1)) }}
+                        {{ strtoupper(substr($authUser->name ?? 'U', 0, 1)) }}
                     </div>
                     <div class="user-details">
-                        <div class="user-name-text">{{ Auth::user()->name }}</div>
+                        <div class="user-name-text">{{ $authUser->name }}</div>
                         <div class="user-subtext">
-                            @if(Auth::user()->nomor_induk)
-                                {{ Auth::user()->nomor_induk }} &bull;
+                            @if(!empty($authUser->nomor_induk))
+                                {{ $authUser->nomor_induk }} &bull;
                             @endif
-                            <span style="text-transform: capitalize; color: #fca5a5;">{{ Auth::user()->role }}</span>
+                            <span style="text-transform: capitalize; color: #fca5a5;">{{ $authUser->role ?? 'user' }}</span>
                         </div>
                     </div>
                 </a>
@@ -607,7 +619,7 @@
                 </div>
                 <div>
                     <a href="{{ route('profile.edit') }}" style="display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.375rem 0.75rem; border: 1px solid var(--slate-200); border-radius: var(--radius-md); background-color: #ffffff; color: var(--slate-800); text-decoration: none; font-size: 0.8125rem; font-weight: 600; transition: all 0.15s ease;">
-                        <span>{{ Auth::user()->name }}</span>
+                        <span>{{ $authUser->name }}</span>
                     </a>
                 </div>
             </header>

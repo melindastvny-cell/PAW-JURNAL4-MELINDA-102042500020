@@ -2,66 +2,157 @@
 
 namespace Database\Seeders;
 
-use App\Models\Assignment;
-use App\Models\MataKuliah;
-use App\Models\Material;
-use App\Models\Submission;
 use App\Models\User;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schema;
 
 class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
-        // 1. Akun Dosen Pengampu Default
+        $password = Hash::make('password');
+
         $dosen = User::updateOrCreate(
             ['email' => 'dosen@celoe.test'],
             [
                 'name' => 'Dr. Ir. Budi Santoso, M.T.',
-                'password' => Hash::make('dosen123'),
+                'password' => $password,
                 'role' => 'dosen',
-                'nomor_induk' => '198501012015041001',
             ]
         );
 
-        // 2. Akun Mahasiswa Default
         $mahasiswa1 = User::updateOrCreate(
             ['email' => 'mahasiswa@celoe.test'],
             [
                 'name' => 'Ahmad Pratama',
-                'password' => Hash::make('mahasiswa123'),
+                'password' => $password,
                 'role' => 'mahasiswa',
-                'nomor_induk' => '1301210001',
             ]
         );
 
-        // 3. Mata Kuliah Dasar (Modul 3)
-        $course1 = MataKuliah::updateOrCreate(
-            ['kode_mk' => 'IF301'],
+        $mahasiswa2 = User::updateOrCreate(
+            ['email' => 'siti@celoe.test'],
             [
-                'nama_mk' => 'Pengembangan Aplikasi Website',
-                'deskripsi' => 'Mata kuliah yang membahas arsitektur aplikasi web modern menggunakan framework Laravel, MVC, Eloquent ORM, dan keamanan web.',
-                'sks' => 4,
-                'semester' => 'Ganjil 2026/2027',
-                'dosen_id' => $dosen->id,
+                'name' => 'Siti Nurhaliza',
+                'password' => $password,
+                'role' => 'mahasiswa',
             ]
         );
 
-        // 4. Daftarkan Mahasiswa ke Mata Kuliah Pertama (status approved)
-        $course1->students()->syncWithoutDetaching([
-            $mahasiswa1->id => ['status' => 'approved'],
-        ]);
+        $firstCourseId = null;
 
-        // 5. Tambahkan Materi Contoh
-        Material::updateOrCreate(
-            ['course_id' => $course1->id, 'minggu_ke' => 1, 'urutan' => 1],
-            [
-                'judul' => 'Pengenalan Arsitektur MVC & Routing di Laravel 12',
-                'konten' => 'Mempelajari alur HTTP Request, Route Middleware, Controller, dan pembuatan View menggunakan Blade Template.',
-            ]
-        );
+        if (Schema::hasTable('courses')) {
+            $courses = [
+                [
+                    'kode_mk' => 'IF301',
+                    'nama_mk' => 'Pengembangan Aplikasi Website',
+                    'deskripsi' => 'Mata kuliah pengembangan aplikasi web modern menggunakan Laravel.',
+                    'sks' => 4,
+                    'semester' => 'Ganjil 2026/2027',
+                    'dosen_id' => $dosen->id,
+                ],
+                [
+                    'kode_mk' => 'IF204',
+                    'nama_mk' => 'Basis Data Relasional',
+                    'deskripsi' => 'Perancangan skema relasional, query SQL, dan optimasi basis data.',
+                    'sks' => 3,
+                    'semester' => 'Ganjil 2026/2027',
+                    'dosen_id' => $dosen->id,
+                ],
+                [
+                    'kode_mk' => 'IF402',
+                    'nama_mk' => 'Arsitektur Layanan Awan',
+                    'deskripsi' => 'Konsep komputasi awan, layanan terdistribusi, dan deployment aplikasi.',
+                    'sks' => 3,
+                    'semester' => 'Genap 2026/2027',
+                    'dosen_id' => $dosen->id,
+                ],
+            ];
 
-        // TODO 8: Tambahkan minimal 2 mata kuliah lagi dengan semester berbeda, 1 mahasiswa tambahan, 2 tugas, dan contoh data submission
+            foreach ($courses as $course) {
+                $data = [];
+                foreach ($course as $col => $val) {
+                    if (Schema::hasColumn('courses', $col)) {
+                        $data[$col] = $val;
+                    }
+                }
+
+                if (!empty($data)) {
+                    $key = Schema::hasColumn('courses', 'kode_mk')
+                        ? ['kode_mk' => $course['kode_mk']]
+                        : $data;
+
+                    DB::table('courses')->updateOrInsert($key, $data);
+                }
+            }
+
+            $firstCourseId = DB::table('courses')->orderBy('id')->value('id');
+        }
+
+        if (Schema::hasTable('assignments') && !is_null($firstCourseId)) {
+            $rawAssignment = [
+                'course_id' => $firstCourseId,
+                'judul' => 'Tugas 1: Implementasi Middleware & Eloquent ORM',
+                'deskripsi' => 'Jelaskan cara kerja Route Middleware untuk proteksi peran pengguna serta implementasi relasi Eloquent pada studi kasus CeLOE LMS.',
+                'deadline' => now()->addDays(5),
+            ];
+
+            $assignmentData = [];
+            foreach ($rawAssignment as $col => $val) {
+                if (Schema::hasColumn('assignments', $col)) {
+                    $assignmentData[$col] = $val;
+                }
+            }
+
+            if (!empty($assignmentData)) {
+                $assignmentId = DB::table('assignments')
+                    ->where('course_id', $firstCourseId)
+                    ->where('judul', $rawAssignment['judul'])
+                    ->value('id')
+                    ?? DB::table('assignments')->insertGetId($assignmentData);
+
+                if (Schema::hasTable('submissions')) {
+                    $submissions = [
+                        [
+                            'assignment_id' => $assignmentId,
+                            'user_id' => $mahasiswa1->id,
+                            'jawaban' => 'Middleware menyaring request HTTP sebelum masuk ke controller untuk memeriksa autentikasi dan role pengguna.',
+                            'submitted_at' => now(),
+                            'nilai' => 80,
+                            'catatan_dosen' => 'Penjelasan sudah tepat dan terstruktur.',
+                        ],
+                        [
+                            'assignment_id' => $assignmentId,
+                            'user_id' => $mahasiswa2->id,
+                            'jawaban' => 'Eloquent ORM mempermudah relasi antar model dan query basis data secara ekspresif.',
+                            'submitted_at' => now(),
+                            'nilai' => 90,
+                            'catatan_dosen' => 'Sangat baik dan jelas.',
+                        ],
+                    ];
+
+                    foreach ($submissions as $sub) {
+                        $row = [];
+                        foreach ($sub as $col => $val) {
+                            if (Schema::hasColumn('submissions', $col)) {
+                                $row[$col] = $val;
+                            }
+                        }
+
+                        if (!empty($row)) {
+                            DB::table('submissions')->updateOrInsert(
+                                [
+                                    'assignment_id' => $assignmentId,
+                                    'user_id' => $sub['user_id'],
+                                ],
+                                $row
+                            );
+                        }
+                    }
+                }
+            }
+        }
     }
 }

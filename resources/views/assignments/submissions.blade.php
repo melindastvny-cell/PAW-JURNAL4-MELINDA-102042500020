@@ -1,146 +1,236 @@
 @extends('layouts.app')
 
-@section('title', 'Daftar Pengumpulan — ' . $assignment->judul)
+@section('title', 'Pengumpulan & Penilaian Tugas - CeLOE LMS')
 
 @section('content')
-<div style="margin-bottom: 1.25rem;">
-    <a href="{{ route('courses.show', $assignment->course_id) }}" class="btn btn-secondary btn-sm">
-        Kembali ke Mata Kuliah
+@php
+    $list = $submissions ?? collect();
+    $graded = $list->filter(function ($item) {
+        return !is_null($item->nilai) && $item->nilai !== '';
+    });
+    $avgScore = $graded->count() > 0 ? round($graded->avg('nilai'), 2) : 0;
+    $assignmentId = $assignment->id ?? request()->route('assignment') ?? 1;
+    $course = $course ?? ($assignment->course ?? null);
+    $courseCode = $course->kode_mk ?? $course->kode ?? null;
+    $courseName = $course->nama_mk ?? $course->nama ?? null;
+    $assignmentTitle = $assignment->judul ?? $assignment->title ?? 'Rekapitulasi Pengumpulan & Penilaian Mahasiswa';
+    $assignmentDesc = $assignment->deskripsi ?? $assignment->description ?? null;
+    $deadline = $assignment->deadline ?? $assignment->due_date ?? null;
+    $backUrl = ($course && \Illuminate\Support\Facades\Route::has('courses.show'))
+        ? route('courses.show', $course->id)
+        : route('courses.index');
+@endphp
+
+<div style="margin-bottom: 1rem;">
+    <a href="{{ $backUrl }}" class="btn btn-secondary btn-sm">
+        &larr; Kembali ke Mata Kuliah
     </a>
 </div>
 
-@php
-    $gradedSubmissions = $submissions->whereNotNull('nilai');
-    $averageScore = $gradedSubmissions->count() > 0 ? round($gradedSubmissions->avg('nilai'), 1) : null;
-@endphp
-
-<!-- Header Penugasan -->
-<div class="card" style="margin-bottom: 1.5rem;">
-    <div class="card-header" style="flex-wrap: wrap; gap: 1rem;">
-        <div>
-            <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.25rem;">
-                <span class="code-pill">{{ $assignment->course->kode_mk }}</span>
-                <span style="font-size: 0.85rem; color: var(--text-muted);">{{ $assignment->course->nama_mk }}</span>
-            </div>
-            <h1 class="card-title">{{ $assignment->judul }}</h1>
-            <p class="card-subtitle">
-                Batas Pengumpulan: <strong>{{ $assignment->deadline ? $assignment->deadline->translatedFormat('l, d F Y — H:i') . ' WIB' : '-' }}</strong>
-                @if($assignment->isOverdue())
-                    <span style="color: #dc2626; font-size: 0.8125rem; font-weight: 600; margin-left: 0.5rem;">Batas Waktu Terlewat</span>
-                @else
-                    <span style="color: #059669; font-size: 0.8125rem; font-weight: 600; margin-left: 0.5rem;">Sedang Berlangsung</span>
-                @endif
-            </p>
-        </div>
-
-        <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
-            
-            {{-- TODO 7b: Tambahkan tombol Export CSV yang mengarah ke route('assignments.export-csv', $assignment) --}}
-
-            <a href="{{ route('assignments.edit', $assignment->id) }}" class="btn btn-secondary btn-sm">
-                Edit Tugas
-            </a>
-        </div>
-    </div>
-
-    <div class="card-body" style="background-color: #f8fafc; border-top: 1px solid var(--border-color); padding: 1rem 1.25rem;">
-        <div style="font-size: 0.85rem; font-weight: 600; color: var(--text-muted); margin-bottom: 0.25rem;">PETUNJUK PENUGASAN:</div>
-        <div style="font-size: 0.925rem; color: var(--text-main); white-space: pre-wrap; line-height: 1.6;">{{ $assignment->deskripsi }}</div>
-    </div>
-</div>
-
-<!-- Statistik Pengumpulan & Nilai -->
-{{-- TODO 7a: Tampilkan kartu ringkasan Total Mahasiswa, Jumlah Mengumpulkan, dan Rata-rata Nilai --}}
-
-<!-- Daftar Pengumpulan Mahasiswa -->
+<!-- Header Tugas & Tombol Export CSV -->
 <div class="card">
-    <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
-        <div>
-            <h2 class="card-title" style="font-size: 1.1rem;">Rekapitulasi Pengumpulan &amp; Penilaian Mahasiswa</h2>
-            <p class="card-subtitle">Semua mahasiswa yang terdaftar resmi di kelas mata kuliah ini</p>
-        </div>
-    </div>
-
-    <div class="card-body" style="padding: 0;">
-        @if($students->isEmpty())
-            <div class="empty-state" style="padding: 3rem 1.5rem;">
-                <p style="font-weight: 600; margin-bottom: 0.25rem;">Belum ada mahasiswa yang disetujui.</p>
-                <p style="font-size: 0.875rem; color: var(--slate-500);">Mahasiswa perlu mengajukan pendaftaran dan disetujui untuk mengikuti kelas mata kuliah ini terlebih dahulu.</p>
+    <div class="card-body">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 1rem;">
+            <div>
+                @if($courseCode || $courseName)
+                    <div style="font-size: 0.8125rem; font-weight: 700; color: var(--tel-red); margin-bottom: 0.25rem;">
+                        {{ $courseCode ?? '' }} @if($courseCode && $courseName)&mdash;@endif {{ $courseName ?? '' }}
+                    </div>
+                @endif
+                <h2 class="card-title" style="font-size: 1.3rem;">{{ $assignmentTitle }}</h2>
+                @if($deadline)
+                    <p class="card-subtitle" style="margin-top: 0.3rem;">
+                        Batas Pengumpulan: <strong>{{ \Carbon\Carbon::parse($deadline)->translatedFormat('l, d F Y &bull; H:i') }} WIB</strong>
+                    </p>
+                @endif
             </div>
-        @else
-            <div class="table-responsive">
-                <table class="table">
-                    <thead>
-                        <tr>
-                            <th style="width: 45px;">No</th>
-                            <th>Mahasiswa</th>
-                            <th style="width: 130px;">NIM</th>
-                            <th style="width: 160px;">Status &amp; Waktu</th>
-                            <th>Jawaban Teks</th>
-                            <th style="min-width: 280px;">Penilaian Dosen</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach($students as $index => $student)
-                            @php
-                                $sub = $submissions->get($student->id);
-                            @endphp
-                            <tr>
-                                <td style="color: var(--text-muted); font-size: 0.875rem;">{{ $index + 1 }}</td>
-                                <td>
-                                    <div style="font-weight: 600; color: var(--text-main);">{{ $student->name }}</div>
-                                    <div style="font-size: 0.8rem; color: var(--text-muted);">{{ $student->email }}</div>
-                                </td>
-                                <td>
-                                    <span class="code-pill">{{ $student->nomor_induk ?? '-' }}</span>
-                                </td>
-                                <td>
-                                    @if($sub)
-                                        <div style="color: #059669; font-weight: 600; font-size: 0.8125rem;">Sudah Mengumpulkan</div>
-                                        <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: 0.125rem;">
-                                            {{ $sub->submitted_at ? $sub->submitted_at->translatedFormat('d M Y, H:i') : $sub->updated_at->translatedFormat('d M Y, H:i') }} WIB
-                                        </div>
-                                        <div style="margin-top: 0.35rem;">
-                                            @if($sub->nilai !== null)
-                                                <span style="display: inline-block; padding: 0.15rem 0.5rem; border-radius: 4px; font-size: 0.75rem; font-weight: 600; background-color: {{ $sub->nilai >= 70 ? '#d1fae5' : '#fef3c7' }}; color: {{ $sub->nilai >= 70 ? '#065f46' : '#92400e' }};">
-                                                    {{ $sub->nilai }}/100 ({{ $sub->status_nilai }})
-                                                </span>
-                                            @else
-                                                <span style="display: inline-block; padding: 0.15rem 0.5rem; border-radius: 4px; font-size: 0.75rem; font-weight: 600; background-color: #f1f5f9; color: #475569;">
-                                                    {{ $sub->status_nilai }}
-                                                </span>
-                                            @endif
-                                        </div>
-                                    @else
-                                        <span style="color: #d97706; font-weight: 600; font-size: 0.8125rem;">Belum Mengumpulkan</span>
-                                    @endif
-                                </td>
-                                <td>
-                                    @if($sub)
-                                        <details style="cursor: pointer;">
-                                            <summary style="font-weight: 600; color: var(--tel-red); font-size: 0.875rem; outline: none;">
-                                                Lihat Jawaban ({{ strlen($sub->jawaban) }} Karakter)
-                                            </summary>
-                                            <div style="margin-top: 0.75rem; padding: 0.875rem; background: #f8fafc; border: 1px solid var(--border-color); border-radius: 6px; font-size: 0.9rem; line-height: 1.6; white-space: pre-wrap; max-height: 300px; overflow-y: auto;">{{ $sub->jawaban }}</div>
-                                        </details>
-                                    @else
-                                        <span style="font-size: 0.85rem; color: var(--text-muted); font-style: italic;">Tidak ada kiriman</span>
-                                    @endif
-                                </td>
-                                <td>
-                                    @if($sub)
-                                        {{-- TODO 7c: Tambahkan form PATCH untuk input nilai (0-100) dan catatan_dosen pada setiap mahasiswa yang sudah mengumpulkan --}}
-                                        <span style="font-size: 0.8rem; color: var(--text-muted);">Form penilaian belum diimplementasikan</span>
-                                    @else
-                                        <span style="font-size: 0.8rem; color: var(--text-muted);">&mdash;</span>
-                                    @endif
-                                </td>
-                            </tr>
-                        @endforeach
-                    </tbody>
-                </table>
+
+            <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                @if(\Illuminate\Support\Facades\Route::has('assignments.submissions.exportCsv'))
+                    <a href="{{ route('assignments.submissions.exportCsv', ['assignment' => $assignmentId]) }}" class="btn btn-primary btn-sm">
+                        Export CSV
+                    </a>
+                @endif
+                @if(\Illuminate\Support\Facades\Route::has('assignments.edit'))
+                    <a href="{{ route('assignments.edit', ['assignment' => $assignmentId]) }}" class="btn btn-secondary btn-sm">
+                        Edit Tugas
+                    </a>
+                @endif
+            </div>
+        </div>
+
+        @if($assignmentDesc)
+            <hr style="border: none; border-top: 1px solid var(--slate-200); margin: 1.25rem 0;">
+            <div>
+                <div style="font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--slate-500); margin-bottom: 0.375rem;">
+                    Petunjuk Penugasan
+                </div>
+                <p style="font-size: 0.875rem; color: var(--slate-700); white-space: pre-line;">{{ $assignmentDesc }}</p>
             </div>
         @endif
     </div>
 </div>
+
+<!-- Kartu Statistik & Rata-rata Nilai Otomatis -->
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-bottom: 1.5rem;">
+    <div class="card" style="margin-bottom: 0;">
+        <div class="card-body">
+            <div style="font-size: 0.75rem; font-weight: 700; text-transform: uppercase; color: var(--slate-500);">Total Pengumpulan</div>
+            <div style="font-size: 1.75rem; font-weight: 800; color: var(--slate-900); margin-top: 0.25rem;">
+                {{ $list->count() }}
+            </div>
+        </div>
+    </div>
+
+    <div class="card" style="margin-bottom: 0;">
+        <div class="card-body">
+            <div style="font-size: 0.75rem; font-weight: 700; text-transform: uppercase; color: var(--slate-500);">Sudah Dinilai</div>
+            <div style="font-size: 1.75rem; font-weight: 800; color: #059669; margin-top: 0.25rem;">
+                {{ $graded->count() }}
+            </div>
+        </div>
+    </div>
+
+    <div class="card" style="margin-bottom: 0;">
+        <div class="card-body">
+            <div style="font-size: 0.75rem; font-weight: 700; text-transform: uppercase; color: var(--slate-500);">Rata-rata Nilai</div>
+            <div style="font-size: 1.75rem; font-weight: 800; color: var(--tel-red); margin-top: 0.25rem;">
+                {{ $avgScore }}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Tabel Rekapitulasi Pengumpulan & Penilaian Mahasiswa -->
+<div class="card">
+    <div class="card-header">
+        <div>
+            <h3 class="card-title" style="font-size: 1.0625rem;">Rekapitulasi Pengumpulan &amp; Penilaian Mahasiswa</h3>
+            <p class="card-subtitle">Periksa jawaban mahasiswa, input nilai (0&ndash;100), dan berikan catatan masukan dosen.</p>
+        </div>
+    </div>
+
+    <div class="card-body" style="padding: 0;">
+        <div class="table-responsive">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th style="width: 50px;">No</th>
+                        <th>Mahasiswa</th>
+                        <th>NIM</th>
+                        <th>Status &amp; Nilai</th>
+                        <th>Jawaban Teks</th>
+                        <th style="min-width: 300px;">Penilaian Dosen</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @forelse($list as $index => $submission)
+                        @php
+                            $studentName = $submission->user->name ?? ($submission->nama_mahasiswa ?? 'Mahasiswa #' . ($submission->user_id ?? ''));
+                            $studentEmail = $submission->user->email ?? ($submission->email ?? '');
+                            $studentNim = $submission->user->nomor_induk ?? ($submission->user->nim ?? ($submission->nim ?? '-'));
+                            $answerText = (string) ($submission->jawaban ?? '');
+                            $charCount = mb_strlen($answerText);
+                            $hasScore = !is_null($submission->nilai) && $submission->nilai !== '';
+                            $statusKelulusan = $submission->status_kelulusan ?? null;
+                            $submittedTime = $submission->submitted_at ?? $submission->created_at ?? null;
+                        @endphp
+                        <tr>
+                            <td>{{ $index + 1 }}</td>
+                            <td>
+                                <div style="font-weight: 600; color: var(--slate-900);">{{ $studentName }}</div>
+                                @if($studentEmail)
+                                    <div style="font-size: 0.75rem; color: var(--slate-500);">{{ $studentEmail }}</div>
+                                @endif
+                            </td>
+                            <td>
+                                <span class="code-pill">{{ $studentNim }}</span>
+                            </td>
+                            <td>
+                                @if($hasScore)
+                                    <div class="badge badge-green" style="font-weight: 700;">
+                                        {{ $submission->nilai }} / 100
+                                    </div>
+                                    @if($statusKelulusan)
+                                        <div style="font-size: 0.75rem; color: var(--slate-600); font-weight: 600;">
+                                            {{ $statusKelulusan }}
+                                        </div>
+                                    @endif
+                                @else
+                                    <span class="badge badge-amber">Belum Dinilai</span>
+                                @endif
+
+                                @if($submittedTime)
+                                    <div style="font-size: 0.75rem; color: var(--slate-500); margin-top: 0.2rem;">
+                                        {{ \Carbon\Carbon::parse($submittedTime)->translatedFormat('d M Y, H:i') }} WIB
+                                    </div>
+                                @endif
+                            </td>
+                            <td>
+                                @if($answerText !== '')
+                                    <button
+                                        type="button"
+                                        class="btn btn-secondary btn-sm"
+                                        onclick="toggleSubmissionAnswer('sub-answer-{{ $submission->id ?? $index }}')"
+                                    >
+                                        &rarr; Lihat Jawaban ({{ $charCount }} Karakter)
+                                    </button>
+                                    <div id="sub-answer-{{ $submission->id ?? $index }}" style="display: none; margin-top: 0.5rem; padding: 0.75rem; background: var(--slate-50); border: 1px solid var(--slate-200); border-radius: var(--radius-md); font-size: 0.8125rem; color: var(--slate-800); white-space: pre-line; max-width: 340px;">
+                                        {{ $answerText }}
+                                    </div>
+                                @else
+                                    <span style="font-size: 0.75rem; color: var(--slate-400);">-</span>
+                                @endif
+                            </td>
+                            <td>
+                                <form method="POST" action="{{ route('submissions.grade', ['submission' => $submission->id]) }}" style="display: flex; align-items: center; gap: 0.375rem; flex-wrap: wrap;">
+                                    @csrf
+                                    <input
+                                        type="number"
+                                        name="nilai"
+                                        min="0"
+                                        max="100"
+                                        step="any"
+                                        value="{{ old('nilai', $submission->nilai) }}"
+                                        placeholder="Nilai (0-100)"
+                                        class="form-control"
+                                        style="width: 96px; padding: 0.375rem 0.5rem; font-size: 0.8125rem;"
+                                        required
+                                    >
+                                    <input
+                                        type="text"
+                                        name="catatan_dosen"
+                                        value="{{ old('catatan_dosen', $submission->catatan_dosen) }}"
+                                        placeholder="Catatan dosen..."
+                                        class="form-control"
+                                        style="flex: 1; min-width: 120px; padding: 0.375rem 0.5rem; font-size: 0.8125rem;"
+                                    >
+                                    <button type="submit" class="btn btn-primary btn-sm">
+                                        Simpan Nilai
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="6" style="text-align: center; padding: 2rem; color: var(--slate-500);">
+                                Belum ada pengumpulan tugas.
+                            </td>
+                        </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
 @endsection
+
+@push('scripts')
+<script>
+    function toggleSubmissionAnswer(id) {
+        const box = document.getElementById(id);
+        if (!box) return;
+        box.style.display = (box.style.display === 'none' || box.style.display === '') ? 'block' : 'none';
+    }
+</script>
+@endpush

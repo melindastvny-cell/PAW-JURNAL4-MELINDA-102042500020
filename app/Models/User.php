@@ -50,18 +50,17 @@ class User extends Authenticatable
 
     public function isAdmin(): bool
     {
-        // Peran admin telah dihapus dari sistem
         return false;
     }
 
     public function isDosen(): bool
     {
-        return $this->role === 'dosen';
+        return ($this->role ?? '') === 'dosen';
     }
 
     public function isMahasiswa(): bool
     {
-        return $this->role === 'mahasiswa';
+        return ($this->role ?? '') === 'mahasiswa';
     }
 
     /**
