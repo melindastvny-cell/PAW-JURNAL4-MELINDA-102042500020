@@ -2,6 +2,25 @@
 
 use Illuminate\Support\Str;
 
+$resolveSslCa = static function (): ?string {
+    $sslCa = env('MYSQL_ATTR_SSL_CA');
+
+    if (empty($sslCa)) {
+        return null;
+    }
+
+    if (str_starts_with($sslCa, '/') || preg_match('/^[A-Za-z]:[\\\\\/]/', $sslCa)) {
+        return $sslCa;
+    }
+
+    return base_path($sslCa);
+};
+
+$sslCaPath = $resolveSslCa();
+$sslCaKey = defined('Pdo\Mysql::ATTR_SSL_CA')
+    ? \Pdo\Mysql::ATTR_SSL_CA
+    : (extension_loaded('pdo_mysql') ? PDO::MYSQL_ATTR_SSL_CA : null);
+
 return [
 
     /*
@@ -57,8 +76,8 @@ return [
             'prefix_indexes' => true,
             'strict' => true,
             'engine' => null,
-            'options' => extension_loaded('pdo_mysql') ? array_filter([
-                (defined('Pdo\Mysql::ATTR_SSL_CA') ? \Pdo\Mysql::ATTR_SSL_CA : PDO::MYSQL_ATTR_SSL_CA) => env('MYSQL_ATTR_SSL_CA'),
+            'options' => (extension_loaded('pdo_mysql') && $sslCaPath && $sslCaKey) ? array_filter([
+                $sslCaKey => $sslCaPath,
             ]) : [],
         ],
 
@@ -77,8 +96,8 @@ return [
             'prefix_indexes' => true,
             'strict' => true,
             'engine' => null,
-            'options' => extension_loaded('pdo_mysql') ? array_filter([
-                (defined('Pdo\Mysql::ATTR_SSL_CA') ? \Pdo\Mysql::ATTR_SSL_CA : PDO::MYSQL_ATTR_SSL_CA) => env('MYSQL_ATTR_SSL_CA'),
+            'options' => (extension_loaded('pdo_mysql') && $sslCaPath && $sslCaKey) ? array_filter([
+                $sslCaKey => $sslCaPath,
             ]) : [],
         ],
 
@@ -94,7 +113,7 @@ return [
             'prefix' => '',
             'prefix_indexes' => true,
             'search_path' => 'public',
-            'sslmode' => 'prefer',
+            'sslmode' => env('DB_SSLMODE', 'prefer'),
         ],
 
         'sqlsrv' => [
@@ -147,7 +166,7 @@ return [
 
         'options' => [
             'cluster' => env('REDIS_CLUSTER', 'redis'),
-            'prefix' => env('REDIS_PREFIX', Str::slug(env('APP_NAME', 'laravel'), '_').'_database_'),
+            'prefix' => env('REDIS_PREFIX', Str::slug((string) env('APP_NAME', 'laravel'), '_').'_database_'),
             'persistent' => env('REDIS_PERSISTENT', false),
         ],
 
